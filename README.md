@@ -6,7 +6,7 @@ replies, reacts to notes, uploads media, and uses the instance's custom
 emojis. Mentions arrive in real time over the Misskey streaming API.
 
 I built the connector first for the instance `友.tw` (`xn--ior.tw`),
-where it runs the bot account [悠奈 （@ai）｜友．tw][yuna-ai]. That
+where it runs the bot account [悠奈 （@ai）｜友.tw][yuna-ai]. That
 deployment stays in the repo as the worked example under
 [`examples/youtw/`](examples/youtw/). The streaming listener design
 follows [jim60105/AIr-Friends][air-friends]. Platform references are
