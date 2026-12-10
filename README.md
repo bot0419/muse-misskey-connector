@@ -24,9 +24,11 @@ Misskey instance ──HTTP API──► misskey_core.client ──► bin/missk
 ```
 
 - `misskey_core/` — instance-agnostic, Muse-agnostic core: config
-  loading/validation, the HTTP API client, and the streaming listener
+  loading/validation, the HTTP API client, the streaming listener
   (main-channel subscription, event dedupe, JSONL queue, raw-string `h`
-  presence heartbeat, exponential-backoff reconnection).
+  presence heartbeat, exponential-backoff reconnection), and the custom
+  emoji catalog (fetch + cache, grouped catalog rendering, search, and
+  `:name:` validation for posts and reactions).
 - `bin/misskey.py`, `bin/misskey-stream.py` — thin Muse adapters that
   bind the core to Muse's credential surrogates
   (`dynamic_credentials`). The real Misskey token never appears in code,
@@ -42,7 +44,8 @@ Misskey instance ──HTTP API──► misskey_core.client ──► bin/missk
 - `CONNECTOR.md` — connector documentation template for Muse, with the
   public-interaction safety rules.
 - `tests/` — stdlib `unittest` suite (no network): config validation,
-  reply visibility inheritance, event dedupe, heartbeat payload, backoff.
+  reply visibility inheritance, event dedupe, heartbeat payload, backoff,
+  emoji catalog/cache/validation.
 
 ## Prerequisites
 
@@ -140,6 +143,32 @@ raw string.
 | `paths.state_dir` | Listener state (queue, dedupe, status); relative paths resolve against the config file |
 | `behavior.direct_reply_owner` | Answer the owner's mentions directly instead of drafting first |
 | `behavior.reply_language` | Preferred reply language |
+| `emoji.enabled` | Custom emoji support and send-time validation (default true) |
+| `emoji.cache_ttl_hours` | Hours the cached emoji list stays fresh (default 24) |
+| `emoji.max_catalog` | Catalog entry limit before switching to favorites + counts + search (default 120) |
+| `emoji.favorites` | Emoji names always listed first in the catalog |
+
+## Custom emojis
+
+The connector fetches the instance's custom emoji list (`POST /emojis`),
+caches it in the state directory, and renders an agent-ready catalog
+grouped by category with favorites first and reaction-restriction
+annotations (following AIr-Friends' emoji design):
+
+```bash
+python3 bin/misskey.py emojis-catalog          # grouped catalog for the agent
+python3 bin/misskey.py emojis --search blob    # substring search
+python3 bin/misskey.py emojis-refresh          # force a refetch
+```
+
+Send-time validation is on by default: `notes-create` and
+`notes-reply` reject unknown `:name:` tokens, and `reaction-create`
+rejects unknown or reaction-restricted `:name:` reactions, so the
+agent cannot invent emoji names. `--no-validate-emoji` opts out per
+send; when the list cannot be fetched and no cache exists, the send
+proceeds with `"emoji_validation": "skipped"` in the output. Reactions
+follow the same approval policy as replies (owner direct, others
+draft-first).
 
 ## Safety rules (summary)
 

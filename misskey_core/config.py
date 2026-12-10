@@ -13,11 +13,18 @@ used. Example:
         "stream": "custom.misskey-example-stream"
       },
       "paths": {"state_dir": "./state"},
-      "behavior": {"direct_reply_owner": true, "reply_language": "en"}
+      "behavior": {"direct_reply_owner": true, "reply_language": "en"},
+      "emoji": {
+        "enabled": true,
+        "cache_ttl_hours": 24,
+        "max_catalog": 120,
+        "favorites": ["ablobcatreachflip"]
+      }
     }
 
 Relative ``paths.state_dir`` values resolve against the directory that
-contains the config file.
+contains the config file. The ``emoji`` section is optional; see
+:mod:`misskey_core.emojis`.
 """
 
 from __future__ import annotations
@@ -35,6 +42,11 @@ DEFAULT_HTTP_CREDENTIAL = "custom.misskey"
 DEFAULT_STREAM_CREDENTIAL = "custom.misskey-stream"
 DEFAULT_STATE_DIR = "./state"
 DEFAULT_REPLY_LANGUAGE = "en"
+DEFAULT_EMOJI_ENABLED = True
+DEFAULT_EMOJI_CACHE_TTL_HOURS = 24
+DEFAULT_EMOJI_MAX_CATALOG = 120
+
+_EMOJI_NAME_RE = re.compile(r"[A-Za-z0-9_+\-]+")
 
 
 class ConfigError(ValueError):
@@ -55,6 +67,10 @@ class Config:
         state_dir: str = DEFAULT_STATE_DIR,
         direct_reply_owner: bool = True,
         reply_language: str = DEFAULT_REPLY_LANGUAGE,
+        emoji_enabled: bool = DEFAULT_EMOJI_ENABLED,
+        emoji_cache_ttl_hours: float = DEFAULT_EMOJI_CACHE_TTL_HOURS,
+        emoji_max_catalog: int = DEFAULT_EMOJI_MAX_CATALOG,
+        emoji_favorites: list | tuple = (),
         base_dir: Path | None = None,
     ) -> None:
         self.host = host
@@ -64,6 +80,12 @@ class Config:
         self.stream_credential = stream_credential
         self.direct_reply_owner = direct_reply_owner
         self.reply_language = reply_language
+        self.emoji_enabled = emoji_enabled
+        self.emoji_cache_ttl_hours = emoji_cache_ttl_hours
+        self.emoji_max_catalog = emoji_max_catalog
+        self.emoji_favorites = list(emoji_favorites) if isinstance(
+            emoji_favorites, (list, tuple)
+        ) else emoji_favorites
         self.base_dir = Path(base_dir) if base_dir is not None else Path.cwd()
         state_path = Path(state_dir).expanduser()
         if not state_path.is_absolute():
@@ -92,6 +114,10 @@ class Config:
     @property
     def processed_file(self) -> Path:
         return self.state_dir / "stream-processed-keys.txt"
+
+    @property
+    def emoji_cache_file(self) -> Path:
+        return self.state_dir / "emojis-cache.json"
 
     # -- validation -----------------------------------------------------
 
@@ -127,6 +153,31 @@ class Config:
             problems.append("behavior.direct_reply_owner must be true or false")
         if not isinstance(self.reply_language, str) or not self.reply_language:
             problems.append("behavior.reply_language must be a non-empty string")
+        if not isinstance(self.emoji_enabled, bool):
+            problems.append("emoji.enabled must be true or false")
+        if (
+            isinstance(self.emoji_cache_ttl_hours, bool)
+            or not isinstance(self.emoji_cache_ttl_hours, (int, float))
+            or self.emoji_cache_ttl_hours < 0
+        ):
+            problems.append(
+                "emoji.cache_ttl_hours must be a number >= 0 (hours the "
+                "emoji cache stays fresh)"
+            )
+        if (
+            isinstance(self.emoji_max_catalog, bool)
+            or not isinstance(self.emoji_max_catalog, int)
+            or self.emoji_max_catalog < 1
+        ):
+            problems.append("emoji.max_catalog must be an integer >= 1")
+        if not isinstance(self.emoji_favorites, list) or any(
+            not isinstance(name, str) or not _EMOJI_NAME_RE.fullmatch(name)
+            for name in self.emoji_favorites
+        ):
+            problems.append(
+                "emoji.favorites must be a list of custom emoji names "
+                "without colons (letters, digits, '_', '+', '-')"
+            )
 
         if problems:
             raise ConfigError(
@@ -146,6 +197,12 @@ class Config:
             "behavior": {
                 "direct_reply_owner": self.direct_reply_owner,
                 "reply_language": self.reply_language,
+            },
+            "emoji": {
+                "enabled": self.emoji_enabled,
+                "cache_ttl_hours": self.emoji_cache_ttl_hours,
+                "max_catalog": self.emoji_max_catalog,
+                "favorites": list(self.emoji_favorites),
             },
         }
 
@@ -168,6 +225,7 @@ def config_from_dict(data: object, base_dir: Path | None = None) -> Config:
     credentials = _require_mapping(data, "credentials")
     paths = _require_mapping(data, "paths")
     behavior = _require_mapping(data, "behavior")
+    emoji = _require_mapping(data, "emoji")
 
     state_dir = paths.get("state_dir", DEFAULT_STATE_DIR)
     if not isinstance(state_dir, str) or not state_dir:
@@ -182,6 +240,12 @@ def config_from_dict(data: object, base_dir: Path | None = None) -> Config:
         state_dir=state_dir,
         direct_reply_owner=behavior.get("direct_reply_owner", True),
         reply_language=behavior.get("reply_language", DEFAULT_REPLY_LANGUAGE),
+        emoji_enabled=emoji.get("enabled", DEFAULT_EMOJI_ENABLED),
+        emoji_cache_ttl_hours=emoji.get(
+            "cache_ttl_hours", DEFAULT_EMOJI_CACHE_TTL_HOURS
+        ),
+        emoji_max_catalog=emoji.get("max_catalog", DEFAULT_EMOJI_MAX_CATALOG),
+        emoji_favorites=emoji.get("favorites", []),
         base_dir=base_dir,
     )
 

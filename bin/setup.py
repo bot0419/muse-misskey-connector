@@ -63,6 +63,12 @@ def build_config_dict(host: str, username: str, owner_user_id: str, slug: str) -
         },
         "paths": {"state_dir": "./state"},
         "behavior": {"direct_reply_owner": True, "reply_language": "en"},
+        "emoji": {
+            "enabled": True,
+            "cache_ttl_hours": 24,
+            "max_catalog": 120,
+            "favorites": [],
+        },
     }
 
 

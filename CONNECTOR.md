@@ -125,12 +125,31 @@ python3 {{CONNECTOR_DIR}}/bin/misskey.py --config {{CONNECTOR_DIR}}/config.json 
 
 ## React to notes
 
-- Add or change a reaction with `reaction-create`. The reaction is a unicode emoji or a custom emoji name such as `:kusa:`. Remove the account's reaction with `reaction-delete`.
+- Add or change a reaction with `reaction-create`. The reaction is a unicode emoji or a custom emoji name such as `:kusa:` (see "Use custom emojis" below for the catalog and validation). Remove the account's reaction with `reaction-delete`.
+
+- Reaction policy mirrors the reply policy in "Handle public interactions safely": reactions to the owner's own notes may be sent directly and reported afterwards; reactions to everyone else's notes are drafted for the user's approval first. A reaction is a public signal, so keep it truthful and appropriate to the note.
 
 ```text
 python3 {{CONNECTOR_DIR}}/bin/misskey.py --config {{CONNECTOR_DIR}}/config.json reaction-create --note-id <note_id> --reaction <reaction>
 python3 {{CONNECTOR_DIR}}/bin/misskey.py --config {{CONNECTOR_DIR}}/config.json reaction-delete --note-id <note_id>
 ```
+
+## Use custom emojis
+
+- The instance's custom emojis are available as `:name:` tokens in note text, content warnings and reactions. Unicode emoji always work and need no listing.
+
+- Before drafting a post, reply or reaction that could use custom emoji, read the catalog. It groups the instance's emojis by category, lists configured favorites first, and annotates emojis whose instance metadata restricts reaction use (sensitive or role-restricted). The catalog is cached in `{{STATE_DIR}}/emojis-cache.json` and refreshed when stale (config `emoji.cache_ttl_hours`); on instances with more emojis than `emoji.max_catalog`, the catalog shows favorites plus category counts and points at search.
+
+```text
+python3 {{CONNECTOR_DIR}}/bin/misskey.py --config {{CONNECTOR_DIR}}/config.json emojis-catalog
+python3 {{CONNECTOR_DIR}}/bin/misskey.py --config {{CONNECTOR_DIR}}/config.json emojis --search <keyword>
+python3 {{CONNECTOR_DIR}}/bin/misskey.py --config {{CONNECTOR_DIR}}/config.json emojis --category <name> --format json
+python3 {{CONNECTOR_DIR}}/bin/misskey.py --config {{CONNECTOR_DIR}}/config.json emojis-refresh
+```
+
+- Use only listed `:name:` values, copied exactly. Never invent an emoji name: an unknown name renders as literal text. Respect restriction annotations — an emoji marked `(reaction restricted: ...)` must not be used as a reaction.
+
+- Validation is on by default while `emoji.enabled` is true: `notes-create` and `notes-reply` reject text or CW containing unknown `:name:` tokens with `{"error": {"unknown_emoji": [...]}}` and send nothing; `reaction-create` rejects unknown or reaction-restricted `:name:` reactions. Pass `--no-validate-emoji` to opt out for a specific send. When the emoji list cannot be fetched and no cache exists, the send proceeds and the output carries `"emoji_validation": "skipped"` — treat the emoji usage as unverified in that case.
 
 ## Upload files to Drive
 

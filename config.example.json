@@ -10,6 +10,14 @@
         "http": "custom.misskey-example",
         "stream": "custom.misskey-example-stream"
     },
+    "emoji": {
+        "cache_ttl_hours": 24,
+        "enabled": true,
+        "favorites": [
+            "your-favorite-emoji"
+        ],
+        "max_catalog": 120
+    },
     "instance": {
         "host": "misskey.example.com"
     },

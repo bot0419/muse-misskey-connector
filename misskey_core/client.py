@@ -141,6 +141,10 @@ class MisskeyClient:
     def meta(self):
         return self.call("meta", {"detail": False})
 
+    def fetch_emojis_raw(self):
+        """Return the raw ``POST /emojis`` response (see misskey_core.emojis)."""
+        return self.call("emojis", {})
+
     def notifications(self, limit: int = 20, mark_as_read: bool = False):
         payload = {"limit": limit}
         if mark_as_read:

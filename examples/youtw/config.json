@@ -10,6 +10,17 @@
         "http": "custom.misskey-youtw",
         "stream": "custom.misskey-youtw-stream"
     },
+    "emoji": {
+        "cache_ttl_hours": 24,
+        "enabled": true,
+        "favorites": [
+            "ablobcatreachflip",
+            "ablobdundundun",
+            "blackcat_lovelove",
+            "blackcat_wagging_fast"
+        ],
+        "max_catalog": 120
+    },
     "instance": {
         "host": "xn--ior.tw"
     },

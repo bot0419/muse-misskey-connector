@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.1.0 — 2026-12-10
+
+Custom emoji support, following AIr-Friends' emoji design.
+
+- `misskey_core/emojis.py`: fetch and normalize the instance emoji list
+  (`POST /emojis`), cache it in the state directory with a TTL and
+  stale-cache fallback, search by name/alias/category, render a grouped
+  agent-ready catalog (favorites first, reaction-restriction
+  annotations, budget overflow to favorites + counts + search), and
+  validate `:name:` tokens in draft text and reactions.
+- CLI: new `emojis`, `emojis-catalog` and `emojis-refresh` commands.
+  `notes-create`, `notes-reply` and `reaction-create` validate custom
+  emoji by default (`--no-validate-emoji` opts out); when the list
+  cannot be fetched and no cache exists, sends proceed with
+  `"emoji_validation": "skipped"` in the output.
+- Config: optional `emoji` section (`enabled`, `cache_ttl_hours`,
+  `max_catalog`, `favorites`); existing configs keep working.
+- Reaction policy documented in `CONNECTOR.md`: reactions mirror the
+  reply policy (owner direct, others draft-first).
+- Tests: 39 new unit tests (83 total).
+
 ## v1.0.0 — 2026-12-10
 
 First general release of the Muse Misskey connector, generalized from the
