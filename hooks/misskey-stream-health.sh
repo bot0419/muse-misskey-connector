@@ -4,14 +4,35 @@
 # is missing/inactive (e.g. a VM replacement wiped /etc/systemd/system) or
 # the stream is stuck non-connected, it reinstalls/restarts the service
 # itself via ensure-stream-service.sh and stays silent on success. The
-# agent is woken only when repeated repair attempts fail. State (repair
-# attempts) lives under ~/hooks/state/, which survives VM replacements.
+# agent is woken only when repeated repair attempts fail.
+#
+# Paths come from the environment or the connector config:
+#   MISSKEY_STATE_DIR          listener state directory
+#   MISSKEY_CONNECTOR_CONFIG   config file (default: ../config.json)
+#   MISSKEY_ENSURE_SCRIPT      ensure script (default: ../bin/ensure-stream-service.sh)
+#   MISSKEY_STREAM_UNIT        systemd unit name (default: misskey-stream.service)
+#   MISSKEY_HEALTH_STATE_FILE  repair-attempt state (default: ~/hooks/state/...)
 set -euo pipefail
 source "$HATCH_HOOK_RUNTIME"
 
-STATUS="/home/hatch/workspace/goals/misskey-connection-for-tw/hidden_files/stream-status.json"
-ENSURE="/home/hatch/workspace/custom-connectors/custom.misskey-youtw/bin/ensure-stream-service.sh"
-STATE_FILE="/home/hatch/hooks/state/misskey-stream-health.state"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_PATH="${MISSKEY_CONNECTOR_CONFIG:-$SCRIPT_DIR/../config.json}"
+STATE_DIR="${MISSKEY_STATE_DIR:-}"
+if [[ -z "$STATE_DIR" && -f "$CONFIG_PATH" ]]; then
+  STATE_DIR=$(jq -r '.paths.state_dir // "./state"' "$CONFIG_PATH")
+  if [[ "$STATE_DIR" != /* ]]; then
+    STATE_DIR="$(cd "$(dirname "$CONFIG_PATH")" && pwd)/$STATE_DIR"
+  fi
+fi
+STATE_DIR="${STATE_DIR:-$HOME/.local/state/misskey-connector}"
+if [[ -f "$CONFIG_PATH" ]]; then
+  export MISSKEY_CONNECTOR_CONFIG="$CONFIG_PATH"
+fi
+
+STATUS="$STATE_DIR/stream-status.json"
+ENSURE="${MISSKEY_ENSURE_SCRIPT:-$SCRIPT_DIR/../bin/ensure-stream-service.sh}"
+UNIT_NAME="${MISSKEY_STREAM_UNIT:-misskey-stream.service}"
+STATE_FILE="${MISSKEY_HEALTH_STATE_FILE:-$HOME/hooks/state/misskey-stream-health.state}"
 mkdir -p "$(dirname "$STATE_FILE")"
 
 attempts=0
@@ -29,7 +50,7 @@ save_state() {
 }
 
 check_health() {
-  service_state=$(systemctl is-active misskey-stream.service 2>/dev/null || echo "unknown")
+  service_state=$(systemctl is-active "$UNIT_NAME" 2>/dev/null || echo "unknown")
   stream_state="missing"
   status_age=999999
   if [[ -s "$STATUS" ]]; then
@@ -82,7 +103,7 @@ fi
 # process is alive but the stream is stuck non-connected.
 repair_out=""
 if [[ "$stuck_connected" -eq 1 ]]; then
-  repair_out=$(systemctl restart misskey-stream.service 2>&1 || true)
+  repair_out=$(systemctl restart "$UNIT_NAME" 2>&1 || true)
 else
   repair_out=$(bash "$ENSURE" 2>&1 || true)
 fi

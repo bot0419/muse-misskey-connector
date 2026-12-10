@@ -2,11 +2,26 @@
 # Wake the agent when the Misskey streaming listener has queued events
 # that have not been processed yet. Read-only: it never writes state, so
 # dry runs cannot consume detections.
+#
+# The state directory comes from MISSKEY_STATE_DIR, or paths.state_dir in
+# the connector config (MISSKEY_CONNECTOR_CONFIG, or config.json next to
+# this script's repository root).
 set -euo pipefail
 source "$HATCH_HOOK_RUNTIME"
 
-QUEUE="/home/hatch/workspace/goals/misskey-connection-for-tw/hidden_files/stream-events.jsonl"
-PROCESSED="/home/hatch/workspace/goals/misskey-connection-for-tw/hidden_files/stream-processed-keys.txt"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG_PATH="${MISSKEY_CONNECTOR_CONFIG:-$SCRIPT_DIR/../config.json}"
+STATE_DIR="${MISSKEY_STATE_DIR:-}"
+if [[ -z "$STATE_DIR" && -f "$CONFIG_PATH" ]]; then
+  STATE_DIR=$(jq -r '.paths.state_dir // "./state"' "$CONFIG_PATH")
+  if [[ "$STATE_DIR" != /* ]]; then
+    STATE_DIR="$(cd "$(dirname "$CONFIG_PATH")" && pwd)/$STATE_DIR"
+  fi
+fi
+STATE_DIR="${STATE_DIR:-$HOME/.local/state/misskey-connector}"
+
+QUEUE="$STATE_DIR/stream-events.jsonl"
+PROCESSED="$STATE_DIR/stream-processed-keys.txt"
 
 if [[ ! -s "$QUEUE" ]]; then
   silent "stream queue empty" '{}'

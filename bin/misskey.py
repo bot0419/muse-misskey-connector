@@ -1,31 +1,33 @@
 #!/usr/bin/env python3
-"""Misskey (友.tw / xn--ior.tw) helper for Muse.
+"""Misskey helper for Muse (any instance, driven by config.json).
 
-All HTTP API requests are POST with JSON bodies to https://xn--ior.tw/api.
-Authentication uses the registered custom.misskey-youtw credential, applied
-as an Authorization: Bearer surrogate by dynamic_credentials. The real token
-never appears in this file, in arguments, or in output.
+All HTTP API requests are POST with JSON bodies to https://<host>/api.
+Authentication uses the Muse credential named in the config, applied as
+an Authorization: Bearer surrogate by dynamic_credentials. The real
+token never appears in this file, in arguments, or in output.
 
 Usage:
-  misskey.py me
-  misskey.py meta
-  misskey.py notifications [--limit N] [--mark-as-read]
-  misskey.py timeline [--limit N] [--since-id ID] [--until-id ID]
-  misskey.py note-show --note-id ID
-  misskey.py user-notes --user-id ID [--limit N]
-  misskey.py notes-create --text-stdin [--visibility public|home|followers|specified]
+  misskey.py [--config PATH] me
+  misskey.py [--config PATH] meta
+  misskey.py [--config PATH] notifications [--limit N] [--mark-as-read]
+  misskey.py [--config PATH] timeline [--limit N] [--since-id ID] [--until-id ID]
+  misskey.py [--config PATH] note-show --note-id ID
+  misskey.py [--config PATH] user-notes --user-id ID [--limit N]
+  misskey.py [--config PATH] notes-create --text-stdin [--visibility public|home|followers|specified]
                           [--cw TEXT] [--local-only] [--reply-id ID]
                           [--renote-id ID] [--file-id ID ...]
                           [--visible-user-id ID ...]
-  misskey.py notes-reply --reply-id ID --text-stdin [--cw TEXT] [--file-id ID ...]
-  misskey.py mentions [--limit N]
-  misskey.py conversation --note-id ID [--limit N]
-  misskey.py notes-delete --note-id ID
-  misskey.py reaction-create --note-id ID --reaction REACTION
-  misskey.py reaction-delete --note-id ID
-  misskey.py drive-upload --file PATH [--name NAME] [--is-sensitive]
-  misskey.py raw --endpoint ENDPOINT [--json-stdin]
+  misskey.py [--config PATH] notes-reply --reply-id ID --text-stdin [--cw TEXT] [--file-id ID ...]
+  misskey.py [--config PATH] mentions [--limit N]
+  misskey.py [--config PATH] conversation --note-id ID [--limit N]
+  misskey.py [--config PATH] notes-delete --note-id ID
+  misskey.py [--config PATH] reaction-create --note-id ID --reaction REACTION
+  misskey.py [--config PATH] reaction-delete --note-id ID
+  misskey.py [--config PATH] drive-upload --file PATH [--name NAME] [--is-sensitive]
+  misskey.py [--config PATH] raw --endpoint ENDPOINT [--json-stdin]
 
+The config path comes from --config, the MISSKEY_CONNECTOR_CONFIG
+environment variable, or config.json next to the repository root.
 Text bodies go through stdin so shell quoting cannot alter them.
 Every command prints one JSON object to stdout. Errors print JSON with
 "error" and exit non-zero. Write commands change data on the instance;
@@ -36,123 +38,43 @@ from __future__ import annotations
 
 import argparse
 import json
-import mimetypes
-import os
 import sys
-import urllib.error
-import urllib.request
-import uuid
+from pathlib import Path
 
-sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
-from dynamic_credentials import add_surrogate_to_request, read_json_response
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-HOST = "xn--ior.tw"
-BASE = f"https://{HOST}/api"
-CREDENTIAL = "custom.misskey-youtw"
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        raise RuntimeError("redirect refused, verify the endpoint")
-
-
-def _open(request: urllib.request.Request):
-    return urllib.request.build_opener(NoRedirect()).open(request, timeout=30)
-
-
-def call(endpoint: str, payload: dict | None = None):
-    body = json.dumps(payload or {}).encode("utf-8")
-    request = urllib.request.Request(
-        f"{BASE}/{endpoint.lstrip('/')}",
-        data=body,
-        method="POST",
-        headers={"Content-Type": "application/json"},
-    )
-    add_surrogate_to_request(request, CREDENTIAL, allowed_hosts=[HOST])
-    try:
-        with _open(request) as response:
-            raw = response.read()
-            if not raw:
-                return {"ok": True}
-            return json.loads(raw.decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        try:
-            parsed = json.loads(detail)
-        except json.JSONDecodeError:
-            parsed = {"message": detail}
-        return {"error": {"status": exc.code, "body": parsed}}
-
-
-def drive_upload(path: str, name: str | None, is_sensitive: bool):
-    with open(path, "rb") as fh:
-        data = fh.read()
-    filename = name or os.path.basename(path)
-    content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    boundary = f"----misskey-{uuid.uuid4().hex}"
-    parts = []
-    parts.append(
-        (
-            f"--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
-            f"Content-Type: {content_type}\r\n\r\n"
-        ).encode("utf-8")
-        + data
-        + b"\r\n"
-    )
-    if is_sensitive:
-        parts.append(
-            (
-                f"--{boundary}\r\n"
-                'Content-Disposition: form-data; name="isSensitive"\r\n\r\n'
-                "true\r\n"
-            ).encode("utf-8")
-        )
-    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
-    body = b"".join(parts)
-    request = urllib.request.Request(
-        f"{BASE}/drive/files/create",
-        data=body,
-        method="POST",
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
-    )
-    add_surrogate_to_request(request, CREDENTIAL, allowed_hosts=[HOST])
-    try:
-        with _open(request) as response:
-            return read_json_response(response)
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        try:
-            parsed = json.loads(detail)
-        except json.JSONDecodeError:
-            parsed = {"message": detail}
-        return {"error": {"status": exc.code, "body": parsed}}
+from muse_adapter import build_client, load_connector_config  # noqa: E402
+from misskey_core import ConfigError  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Misskey 友.tw helper")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--config", default=argparse.SUPPRESS)
+
+    parser = argparse.ArgumentParser(description="Misskey helper for Muse")
+    parser.add_argument("--config")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("me")
-    sub.add_parser("meta")
+    sub.add_parser("me", parents=[common])
+    sub.add_parser("meta", parents=[common])
 
-    p = sub.add_parser("notifications")
+    p = sub.add_parser("notifications", parents=[common])
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--mark-as-read", action="store_true")
 
-    p = sub.add_parser("timeline")
+    p = sub.add_parser("timeline", parents=[common])
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--since-id")
     p.add_argument("--until-id")
 
-    p = sub.add_parser("note-show")
+    p = sub.add_parser("note-show", parents=[common])
     p.add_argument("--note-id", required=True)
 
-    p = sub.add_parser("user-notes")
+    p = sub.add_parser("user-notes", parents=[common])
     p.add_argument("--user-id", required=True)
     p.add_argument("--limit", type=int, default=20)
 
-    p = sub.add_parser("notes-create")
+    p = sub.add_parser("notes-create", parents=[common])
     p.add_argument("--text-stdin", action="store_true")
     p.add_argument("--visibility", choices=["public", "home", "followers", "specified"])
     p.add_argument("--cw")
@@ -162,128 +84,95 @@ def main() -> int:
     p.add_argument("--file-id", action="append", default=[])
     p.add_argument("--visible-user-id", action="append", default=[])
 
-    p = sub.add_parser("notes-reply")
+    p = sub.add_parser("notes-reply", parents=[common])
     p.add_argument("--reply-id", required=True)
     p.add_argument("--text-stdin", action="store_true")
     p.add_argument("--cw")
     p.add_argument("--file-id", action="append", default=[])
 
-    p = sub.add_parser("mentions")
+    p = sub.add_parser("mentions", parents=[common])
     p.add_argument("--limit", type=int, default=20)
 
-    p = sub.add_parser("conversation")
+    p = sub.add_parser("conversation", parents=[common])
     p.add_argument("--note-id", required=True)
     p.add_argument("--limit", type=int, default=20)
 
-    p = sub.add_parser("notes-delete")
+    p = sub.add_parser("notes-delete", parents=[common])
     p.add_argument("--note-id", required=True)
 
-    p = sub.add_parser("reaction-create")
+    p = sub.add_parser("reaction-create", parents=[common])
     p.add_argument("--note-id", required=True)
     p.add_argument("--reaction", required=True)
 
-    p = sub.add_parser("reaction-delete")
+    p = sub.add_parser("reaction-delete", parents=[common])
     p.add_argument("--note-id", required=True)
 
-    p = sub.add_parser("drive-upload")
+    p = sub.add_parser("drive-upload", parents=[common])
     p.add_argument("--file", required=True)
     p.add_argument("--name")
     p.add_argument("--is-sensitive", action="store_true")
 
-    p = sub.add_parser("raw")
+    p = sub.add_parser("raw", parents=[common])
     p.add_argument("--endpoint", required=True)
     p.add_argument("--json-stdin", action="store_true")
 
     args = parser.parse_args()
+
+    try:
+        config = load_connector_config(getattr(args, "config", None))
+    except ConfigError as exc:
+        print(json.dumps({"error": {"config": str(exc)}}, ensure_ascii=False))
+        return 1
+    client = build_client(config)
     result = None
 
     if args.command == "me":
-        result = call("i")
+        result = client.me()
     elif args.command == "meta":
-        result = call("meta", {"detail": False})
+        result = client.meta()
     elif args.command == "notifications":
-        payload = {"limit": args.limit}
-        if args.mark_as_read:
-            payload["markAsRead"] = True
-        result = call("i/notifications", payload)
+        result = client.notifications(args.limit, args.mark_as_read)
     elif args.command == "timeline":
-        payload = {"limit": args.limit}
-        if args.since_id:
-            payload["sinceId"] = args.since_id
-        if args.until_id:
-            payload["untilId"] = args.until_id
-        result = call("notes/timeline", payload)
+        result = client.timeline(args.limit, args.since_id, args.until_id)
     elif args.command == "note-show":
-        result = call("notes/show", {"noteId": args.note_id})
+        result = client.note_show(args.note_id)
     elif args.command == "user-notes":
-        result = call("users/notes", {"userId": args.user_id, "limit": args.limit})
+        result = client.user_notes(args.user_id, args.limit)
     elif args.command == "notes-create":
         text = sys.stdin.read() if args.text_stdin else None
-        payload: dict = {}
-        if text is not None:
-            payload["text"] = text
-        if args.visibility:
-            payload["visibility"] = args.visibility
-        if args.cw:
-            payload["cw"] = args.cw
-        if args.local_only:
-            payload["localOnly"] = True
-        if args.reply_id:
-            payload["replyId"] = args.reply_id
-        if args.renote_id:
-            payload["renoteId"] = args.renote_id
-        if args.file_id:
-            payload["fileIds"] = args.file_id
-        if args.visible_user_id:
-            payload["visibleUserIds"] = args.visible_user_id
-        result = call("notes/create", payload)
+        result = client.notes_create(
+            text=text,
+            visibility=args.visibility,
+            cw=args.cw,
+            local_only=args.local_only,
+            reply_id=args.reply_id,
+            renote_id=args.renote_id,
+            file_ids=args.file_id,
+            visible_user_ids=args.visible_user_id,
+        )
     elif args.command == "notes-reply":
-        # Reply with visibility inherited from the original note, mirroring
-        # AIr-Friends' buildReplyParams: a specified-visibility (DM) note is
-        # answered as specified to its author only; every other visibility
-        # is reused unchanged.
-        original = call("notes/show", {"noteId": args.reply_id})
-        if isinstance(original, dict) and "error" in original:
-            result = original
-        else:
-            payload = {"replyId": args.reply_id}
-            text = sys.stdin.read() if args.text_stdin else None
-            if text is not None:
-                payload["text"] = text
-            if args.cw:
-                payload["cw"] = args.cw
-            if args.file_id:
-                payload["fileIds"] = args.file_id
-            if original.get("visibility") == "specified":
-                payload["visibility"] = "specified"
-                payload["visibleUserIds"] = [original.get("userId")]
-            elif original.get("visibility"):
-                payload["visibility"] = original["visibility"]
-            result = call("notes/create", payload)
+        text = sys.stdin.read() if args.text_stdin else None
+        result = client.notes_reply(
+            args.reply_id, text=text, cw=args.cw, file_ids=args.file_id
+        )
     elif args.command == "mentions":
-        result = call("notes/mentions", {"limit": args.limit})
+        result = client.mentions(args.limit)
     elif args.command == "conversation":
-        result = call(
-            "notes/conversation",
-            {"noteId": args.note_id, "limit": args.limit},
-        )
+        result = client.conversation(args.note_id, args.limit)
     elif args.command == "notes-delete":
-        result = call("notes/delete", {"noteId": args.note_id})
+        result = client.notes_delete(args.note_id)
     elif args.command == "reaction-create":
-        result = call(
-            "notes/reactions/create",
-            {"noteId": args.note_id, "reaction": args.reaction},
-        )
+        result = client.reaction_create(args.note_id, args.reaction)
     elif args.command == "reaction-delete":
-        result = call("notes/reactions/delete", {"noteId": args.note_id})
+        result = client.reaction_delete(args.note_id)
     elif args.command == "drive-upload":
-        result = drive_upload(args.file, args.name, args.is_sensitive)
+        result = client.drive_upload(args.file, args.name, args.is_sensitive)
     elif args.command == "raw":
         payload = {}
         if args.json_stdin:
             raw = sys.stdin.read().strip()
             payload = json.loads(raw) if raw else {}
-        result = call(args.endpoint, payload)
+        result = client.raw(args.endpoint, payload)
 
     print(json.dumps(result, ensure_ascii=False))
     if isinstance(result, dict) and "error" in result:

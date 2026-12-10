@@ -1,0 +1,22 @@
+{
+    "account": {
+        "username": "your-bot-username"
+    },
+    "behavior": {
+        "direct_reply_owner": true,
+        "reply_language": "en"
+    },
+    "credentials": {
+        "http": "custom.misskey-example",
+        "stream": "custom.misskey-example-stream"
+    },
+    "instance": {
+        "host": "misskey.example.com"
+    },
+    "owner": {
+        "user_id": "your-misskey-user-id"
+    },
+    "paths": {
+        "state_dir": "./state"
+    }
+}

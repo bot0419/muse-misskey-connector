@@ -1,0 +1,22 @@
+{
+    "account": {
+        "username": "ai"
+    },
+    "behavior": {
+        "direct_reply_owner": true,
+        "reply_language": "zh-TW"
+    },
+    "credentials": {
+        "http": "custom.misskey-youtw",
+        "stream": "custom.misskey-youtw-stream"
+    },
+    "instance": {
+        "host": "xn--ior.tw"
+    },
+    "owner": {
+        "user_id": "agy61oh08uzl000g"
+    },
+    "paths": {
+        "state_dir": "/home/hatch/workspace/goals/misskey-connection-for-tw/hidden_files"
+    }
+}

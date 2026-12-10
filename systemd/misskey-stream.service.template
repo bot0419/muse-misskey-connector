@@ -1,0 +1,21 @@
+[Unit]
+Description=Misskey streaming listener for @{{USERNAME}}@{{HOST}}
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=20
+
+[Service]
+Type=simple
+ExecStart={{PYTHON}} {{REPO_DIR}}/bin/misskey-stream.py --config {{CONFIG_PATH}}
+WorkingDirectory={{REPO_DIR}}
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+KillMode=control-group
+MemoryMax=256M
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

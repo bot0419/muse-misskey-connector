@@ -1,6 +1,9 @@
-id: "custom.misskey-youtw"
-title: "Misskey 友.tw"
-description: "Read notifications and timelines, post and reply as the assistant's bot account 悠奈 (@ai), react to notes and upload media on the Misskey instance 友.tw (xn--ior.tw)."
+# Template: replace the placeholders with your deployment's values
+# (bin/setup.py prints them), then install as the connector registration.
+# examples/youtw/connector.yaml is a filled-in example.
+id: "{{HTTP_CREDENTIAL_ID}}"
+title: "Misskey {{INSTANCE_NAME}}"
+description: "Read notifications and timelines, post and reply as the assistant's bot account @{{BOT_USERNAME}}, react to notes and upload media on the Misskey instance {{INSTANCE_NAME}} ({{INSTANCE_HOST}})."
 include_in_prompt: true
 require_auth: true
-aliases: ["Misskey", "友.tw", "xn--ior.tw"]
+aliases: ["Misskey", "{{INSTANCE_NAME}}", "{{INSTANCE_HOST}}"]
