@@ -5,7 +5,7 @@ from :mod:`misskey_core.config`, HTTP auth and streaming auth are injected
 by the adapter in ``bin/``.
 """
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 from .config import Config, ConfigError, config_from_dict, load_config
 from .client import MisskeyClient, build_reply_payload, reply_visibility

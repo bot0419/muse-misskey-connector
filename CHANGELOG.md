@@ -2,6 +2,22 @@
 
 Releases of muse-misskey-connector, newest first.
 
+## v1.1.1 (2026-12-10)
+
+Fresh-install dependency fix.
+
+- `requirements.txt` lists `websockets`, the streaming listener's
+  single third-party dependency. A fresh clone ships without the
+  vendored `pylibs/` directory, so the listener failed with
+  `ModuleNotFoundError` on a new install.
+- `bin/setup.py` checks the dependency first and prints the exact
+  vendoring command when it is missing.
+- The README setup prompt and the setup guide now install the
+  dependency in the installed connector directory and run
+  `bin/ensure-stream-service.sh` from there. The setup guide gained a
+  troubleshooting entry for the missing-module failure.
+- Python floor stated as 3.11+, matching CI.
+
 ## v1.1.0 (2026-12-10)
 
 Custom emoji support, following AIr-Friends' emoji design.

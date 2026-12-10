@@ -85,7 +85,33 @@ def render_unit(config, config_path: Path) -> str:
     )
 
 
+def websockets_available() -> bool:
+    """Return True when the streaming dependency imports cleanly."""
+    try:
+        from muse_adapter import load_websockets
+
+        load_websockets()
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def dependency_install_command() -> str:
+    return (
+        f"{sys.executable or 'python3'} -m pip install "
+        f"--target {REPO_DIR / 'pylibs'} -r {REPO_DIR / 'requirements.txt'}"
+    )
+
+
 def print_next_steps(config, slug: str, config_path: Path, unit_path: Path) -> None:
+    print("\n== 0. Install the streaming dependency ==")
+    if websockets_available():
+        print("websockets: available")
+    else:
+        print("websockets: missing. The streaming listener needs it.")
+        print("Install it into the connector directory:")
+        print(f"  {dependency_install_command()}")
+
     print("\n== 1. Create a Misskey API token ==")
     print(
         f"In Misskey Web on https://{config.host}, sign in as "
@@ -176,9 +202,9 @@ def verify(config) -> None:
     except ModuleNotFoundError:
         print(
             "stream handshake skipped: the 'websockets' package is not "
-            "installed for this Python (install it, or vendor it under "
-            "pylibs/ in the connector directory)."
+            "installed for this Python. Install it with:"
         )
+        print(f"  {dependency_install_command()}")
     except Exception as exc:  # noqa: BLE001
         print(f"stream handshake failed: {type(exc).__name__}: {exc}")
         print("Check the streaming credential registration (step 2).")

@@ -12,8 +12,17 @@ detail behind that prompt.
 - A Misskey instance where you can create a bot account. Mark the
   account as a bot in the account settings. Check your instance's rules
   on bot accounts and automated posting first.
-- Python 3.10+ and the `websockets` package for the listener (vendored
-  under `pylibs/` or installed for the service's Python).
+- Python 3.11+.
+- The `websockets` package for the listener. `requirements.txt` lists
+  it. Vendor it under `pylibs/` in the connector directory:
+
+  ```bash
+  python3 -m pip install --target pylibs -r requirements.txt
+  ```
+
+  A system-wide install for the service's Python also works. A fresh
+  clone ships without `pylibs/`, so this step is required before the
+  listener starts.
 - `systemd` for the streaming listener service.
 
 ## 1. Generate the config and unit
@@ -65,11 +74,17 @@ authenticate the stream.
 ## 4. Install the connector, service and hooks
 
 Copy the project into Muse's custom-connector directory as
-`~/workspace/custom-connectors/custom.misskey-<slug>/`. Fill in
-`CONNECTOR.md` from the template with the instance host, bot account,
-owner userId, credential ids, and paths. Register `connector.yaml` for
-the instance. [`examples/youtw/`](../examples/youtw/) holds the
-filled-in reference.
+`~/workspace/custom-connectors/custom.misskey-<slug>/`. Run
+`bin/setup.py` and the `pip install` command above in the installed
+directory, so `config.json`, `pylibs/`, and the rendered unit all
+point at the installed location. Fill in `CONNECTOR.md` from the
+template with the instance host, bot account, owner userId, credential
+ids, and paths. Register `connector.yaml` for the instance.
+[`examples/youtw/`](../examples/youtw/) holds the filled-in reference.
+
+Run `bin/ensure-stream-service.sh` from the installed directory. It
+renders the unit from its own location, so the service always runs
+the installed copy.
 
 ```bash
 bash bin/ensure-stream-service.sh
@@ -146,6 +161,12 @@ draft-first.
 
 ## Troubleshooting
 
+- **`ModuleNotFoundError: No module named 'websockets'`.** The
+  vendored dependency is missing. A fresh clone ships without
+  `pylibs/`. Run
+  `python3 -m pip install --target pylibs -r requirements.txt` in the
+  connector directory, then run `bash bin/ensure-stream-service.sh`
+  again.
 - **Bot shows `active` while `online` is expected.** The streaming
   listener is disconnected, or its heartbeat stopped. Check
   `systemctl status misskey-stream.service` and `stream-status.json` in

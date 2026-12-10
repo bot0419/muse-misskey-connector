@@ -1,0 +1,5 @@
+# Third-party dependencies for muse-misskey-connector.
+# The HTTP client and core logic use the Python standard library only.
+# The streaming listener needs websockets. Vendor it at install time:
+#   python3 -m pip install --target pylibs -r requirements.txt
+websockets>=12
