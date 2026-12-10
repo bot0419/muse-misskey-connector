@@ -13,6 +13,7 @@
 #   MISSKEY_STREAM_UNIT        systemd unit name (default: misskey-stream.service)
 #   MISSKEY_HEALTH_STATE_FILE  repair-attempt state (default: ~/hooks/state/...)
 set -euo pipefail
+# shellcheck disable=SC1090
 source "$HATCH_HOOK_RUNTIME"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

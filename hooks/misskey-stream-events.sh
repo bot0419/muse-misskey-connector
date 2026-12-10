@@ -7,6 +7,7 @@
 # the connector config (MISSKEY_CONNECTOR_CONFIG, or config.json next to
 # this script's repository root).
 set -euo pipefail
+# shellcheck disable=SC1090
 source "$HATCH_HOOK_RUNTIME"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
