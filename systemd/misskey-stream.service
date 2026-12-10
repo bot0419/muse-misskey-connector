@@ -1,0 +1,21 @@
+[Unit]
+Description=Misskey streaming listener for Yuna (@ai@xn--ior.tw)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=20
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/hatch/workspace/custom-connectors/custom.misskey-youtw/bin/misskey-stream.py
+WorkingDirectory=/home/hatch/workspace/custom-connectors/custom.misskey-youtw
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+KillMode=control-group
+MemoryMax=256M
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

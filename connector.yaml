@@ -1,0 +1,6 @@
+id: "custom.misskey-youtw"
+title: "Misskey 友.tw"
+description: "Read notifications and timelines, post and reply as the assistant's bot account 悠奈 (@ai), react to notes and upload media on the Misskey instance 友.tw (xn--ior.tw)."
+include_in_prompt: true
+require_auth: true
+aliases: ["Misskey", "友.tw", "xn--ior.tw"]
