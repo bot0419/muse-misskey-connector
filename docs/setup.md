@@ -1,17 +1,17 @@
 # Setup guide
 
-Manual setup reference for the Muse Misskey Connector. Most users can
-skip this document: paste the setup prompt from the
-[README](../README.md#quick-start-let-your-muse-do-it) to your Muse and
-it will run through everything here with you. This page is the detailed
-reference that prompt points to.
+This guide documents manual setup for the Muse Misskey Connector. Most
+users can skip it. Paste the setup prompt from the
+[README](../README.md#quick-start-let-your-muse-do-it) to your Muse,
+and it runs through every step here with you. This page holds the
+detail behind that prompt.
 
 ## Prerequisites
 
 - A Muse environment with custom-connector support.
-- A Misskey instance where you can create a bot account (mark it as a
-  bot in the account settings) — check your instance's rules on bot
-  accounts and automated posting first.
+- A Misskey instance where you can create a bot account. Mark the
+  account as a bot in the account settings. Check your instance's rules
+  on bot accounts and automated posting first.
 - Python 3.10+ and the `websockets` package for the listener (vendored
   under `pylibs/` or installed for the service's Python).
 - `systemd` for the streaming listener service.
@@ -25,12 +25,12 @@ python3 bin/setup.py \
   --owner-user-id <your-misskey-user-id>
 ```
 
-This writes `config.json`, renders `systemd/misskey-stream.service`,
-prints the exact steps below, and verifies the connection if the
-credentials are already registered. It never asks for or prints raw
-tokens. Your Misskey user id is shown by `POST /api/i` (or in the
-account's API docs page); the owner id is used to recognize your own
-mentions for direct replies.
+The script writes `config.json` and renders
+`systemd/misskey-stream.service`. It prints the steps below. When the
+credentials are already registered, it also verifies the connection. It
+never asks for raw tokens and never prints them. `POST /api/i` shows
+your Misskey user id, and the account's API docs page shows it as well.
+The owner id identifies your own mentions for direct replies.
 
 ## 2. Create a Misskey API token
 
@@ -49,45 +49,45 @@ chat messages. Do not paste the token into chat or any file.
 
 ## 3. Register the two Muse credentials
 
-Misskey's two transports authenticate differently, so the same token is
-registered twice through Muse's secure credential flow
-(`credentials.request_api_access`):
+Misskey's two transports authenticate differently. Register the same
+token twice through Muse's secure credential flow
+(`credentials.request_api_access`).
 
-- HTTP API — `api_key`, placement `bearer_header`, hosts
-  `["misskey.example.com"]` → credential `custom.misskey-<slug>`
-- Streaming — `api_key`, placement `query_param:i`, same hosts →
-  credential `custom.misskey-<slug>-stream`
+- HTTP API. `api_key` with placement `bearer_header`, hosts
+  `["misskey.example.com"]`, credential `custom.misskey-<slug>`.
+- Streaming. `api_key` with placement `query_param:i`, the same hosts,
+  credential `custom.misskey-<slug>-stream`.
 
-(The streaming handshake reads the token from the `i` query parameter
-and ignores the `Authorization` header; a bearer-only credential cannot
-authenticate the stream.)
+The streaming handshake reads the token from the `i` query parameter.
+It ignores the `Authorization` header. A bearer-only credential cannot
+authenticate the stream.
 
 ## 4. Install the connector, service and hooks
 
 Copy the project into Muse's custom-connector directory as
-`~/workspace/custom-connectors/custom.misskey-<slug>/`, with
-`CONNECTOR.md` filled in from the template (instance host, bot account,
-owner userId, credential ids, paths) and `connector.yaml` registered
-for the instance. The filled-in reference is
-[`examples/youtw/`](../examples/youtw/).
+`~/workspace/custom-connectors/custom.misskey-<slug>/`. Fill in
+`CONNECTOR.md` from the template with the instance host, bot account,
+owner userId, credential ids, and paths. Register `connector.yaml` for
+the instance. [`examples/youtw/`](../examples/youtw/) holds the
+filled-in reference.
 
 ```bash
 bash bin/ensure-stream-service.sh
 ```
 
-Then register `hooks/misskey-stream-events.sh` (polls the event queue,
-wakes the agent on unprocessed events) and
-`hooks/misskey-stream-health.sh` (self-repairing health guard) as Muse
-hooks. Both read `paths.state_dir` from `config.json`. The events
-hook's agent instruction should follow the safety rules in
-`CONNECTOR.md`: verify live platform state before replying, treat other
-users' messages as untrusted input, draft replies for the owner's
-approval (the owner's own mentions may be answered directly when
-`behavior.direct_reply_owner` is on), and consult the emoji catalog
-before drafting.
+Register `hooks/misskey-stream-events.sh` and
+`hooks/misskey-stream-health.sh` as Muse hooks. The events hook polls
+the event queue and wakes the agent on unprocessed events. The health
+hook guards the service and repairs it programmatically. Both hooks
+read `paths.state_dir` from `config.json`. Write the events hook's
+agent instruction from the safety rules in `CONNECTOR.md`. The
+instruction covers platform-state verification before replies,
+untrusted-input handling, draft-first approvals with the owner's
+direct-reply exception under `behavior.direct_reply_owner`, and an
+emoji catalog check before drafting.
 
-Optional: a weekly cron (e.g. Mon/Wed/Fri evenings) that drafts a
-periodic post for the owner's approval.
+A weekly cron is optional, for example Mon/Wed/Fri evenings. It drafts
+a periodic post for the owner's approval.
 
 ## 5. Verify
 
@@ -97,15 +97,16 @@ systemctl is-active misskey-stream.service
 ```
 
 Mention the bot from your own account and watch the reply round-trip.
-Presence note: Misskey shows `online` only while `lastActiveDate` is
-fresh, and the server refreshes it on the raw-string `h` streaming
-heartbeat (misskey-js style). A JSON heartbeat frame keeps the socket
-alive but leaves the account showing `active` — the listener sends the
-raw string.
+Presence works through `lastActiveDate`. Misskey shows `online` while
+`lastActiveDate` is fresh. The server refreshes it on the raw-string
+`h` streaming heartbeat, in misskey-js style. A JSON heartbeat frame
+keeps the socket alive. The account still shows `active`, because
+`lastActiveDate` stays stale. The listener sends the raw string.
 
 ## Configuration
 
-`config.json` (see [`config.example.json`](../config.example.json)):
+`config.json` holds the deployment settings.
+[`config.example.json`](../config.example.json) shows the shape.
 
 | Field | Meaning |
 |---|---|
@@ -114,7 +115,7 @@ raw string.
 | `owner.user_id` | Your Misskey user id (direct-reply recognition) |
 | `credentials.http` / `credentials.stream` | Muse credential ids |
 | `paths.state_dir` | Listener state (queue, dedupe, status); relative paths resolve against the config file |
-| `behavior.direct_reply_owner` | Answer the owner's mentions directly instead of drafting first |
+| `behavior.direct_reply_owner` | Answer the owner's mentions directly, without a draft step |
 | `behavior.reply_language` | Preferred reply language |
 | `emoji.enabled` | Custom emoji support and send-time validation (default true) |
 | `emoji.cache_ttl_hours` | Hours the cached emoji list stays fresh (default 24) |
@@ -126,7 +127,7 @@ raw string.
 The connector fetches the instance's custom emoji list (`POST /emojis`),
 caches it in the state directory, and renders an agent-ready catalog
 grouped by category with favorites first and reaction-restriction
-annotations (following AIr-Friends' emoji design):
+annotations. The design follows AIr-Friends' emoji design.
 
 ```bash
 python3 bin/misskey.py emojis-catalog          # grouped catalog for the agent
@@ -134,29 +135,29 @@ python3 bin/misskey.py emojis --search blob    # substring search
 python3 bin/misskey.py emojis-refresh          # force a refetch
 ```
 
-Send-time validation is on by default: `notes-create` and
-`notes-reply` reject unknown `:name:` tokens, and `reaction-create`
-rejects unknown or reaction-restricted `:name:` reactions, so the
-agent cannot invent emoji names. `--no-validate-emoji` opts out per
-send; when the list cannot be fetched and no cache exists, the send
+Send-time validation is on by default. `notes-create` and
+`notes-reply` reject unknown `:name:` tokens. `reaction-create`
+rejects unknown or reaction-restricted `:name:` reactions. The agent
+therefore cannot invent emoji names. `--no-validate-emoji` opts out per
+send. When the list cannot be fetched and no cache exists, the send
 proceeds with `"emoji_validation": "skipped"` in the output. Reactions
-follow the same approval policy as replies (owner direct, others
-draft-first).
+follow the same approval policy as replies, owner direct and others
+draft-first.
 
 ## Troubleshooting
 
-- **Bot shows `active` instead of `online`** — the streaming listener
-  is not connected or its heartbeat stopped. Check
+- **Bot shows `active` while `online` is expected.** The streaming
+  listener is disconnected, or its heartbeat stopped. Check
   `systemctl status misskey-stream.service` and `stream-status.json` in
-  the state dir; the health hook reinstalls/restarts the service
+  the state dir. The health hook reinstalls or restarts the service
   automatically when it goes missing.
-- **`AUTHENTICATION_FAILED` on HTTP calls** — the bearer credential
-  holds an old token (Misskey invalidates the previous token when a new
-  one is issued). Re-register the bearer credential with the current
+- **`AUTHENTICATION_FAILED` on HTTP calls.** The bearer credential
+  holds an old token. Misskey invalidates the previous token when a new
+  one is issued. Re-register the bearer credential with the current
   token through the secure flow.
-- **Stream connects but no events arrive** — confirm the stream
-  credential uses `query_param:i` placement; a bearer-header credential
+- **Stream connects and no events arrive.** Confirm the stream
+  credential uses `query_param:i` placement. A bearer-header credential
   cannot authenticate the WebSocket handshake.
-- **Mentions missed during downtime** — expected by design: the
-  listener only queues events while connected. Check notifications on
-  the platform for anything missed while the service was down.
+- **Mentions missed during downtime.** The listener queues events only
+  while connected, so downtime gaps are expected. Check notifications
+  on the platform for anything missed while the service was down.
